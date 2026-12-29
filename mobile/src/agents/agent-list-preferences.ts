@@ -2,8 +2,24 @@ import { createStoredSetting } from '../storage/create-stored-setting'
 import {
   AGENT_LIST_GROUP_BY_CHOICES,
   DEFAULT_AGENT_LIST_VIEW,
+  type AgentListProject,
   type AgentListView
 } from './agent-list-model'
+
+function decodeProjects(value: unknown): readonly AgentListProject[] {
+  return Array.isArray(value)
+    ? value.flatMap((project: unknown) =>
+        project &&
+        typeof project === 'object' &&
+        'key' in project &&
+        typeof project.key === 'string' &&
+        'name' in project &&
+        typeof project.name === 'string'
+          ? [{ key: project.key, name: project.name }]
+          : []
+      )
+    : DEFAULT_AGENT_LIST_VIEW.projects
+}
 
 function decodeAgentListView(raw: string | null): AgentListView {
   const parsed: unknown = raw ? JSON.parse(raw) : null
@@ -19,17 +35,19 @@ function decodeAgentListView(raw: string | null): AgentListView {
     groupBy:
       AGENT_LIST_GROUP_BY_CHOICES.find((choice) => choice === groupBy && !defaulted) ??
       DEFAULT_AGENT_LIST_VIEW.groupBy,
+    projects: decodeProjects('projects' in parsed ? parsed.projects : undefined),
     showWorkers:
       typeof showWorkers === 'boolean' ? showWorkers : DEFAULT_AGENT_LIST_VIEW.showWorkers,
     unreadOnly: typeof unreadOnly === 'boolean' ? unreadOnly : DEFAULT_AGENT_LIST_VIEW.unreadOnly
   }
 }
 
-const encodeAgentListView = ({ groupBy, showWorkers, unreadOnly }: AgentListView) =>
+const encodeAgentListView = ({ groupBy, projects, showWorkers, unreadOnly }: AgentListView) =>
   JSON.stringify({
     groupBy,
     showWorkers,
     unreadOnly,
+    ...(projects.length > 0 ? { projects } : {}),
     ...(groupBy === 'status' ? { statusPicked: true } : {})
   })
 
